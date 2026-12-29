@@ -1,0 +1,1155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MorphDoc — Universal Document Converter</title>
+  <meta name="description" content="Convert PDF, PowerPoint (PPTX), Excel (XLSX), Word (DOCX), CSV, Images, TXT, HTML, and JSON effortlessly." />
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --surface-2: #f1f4f8;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --success: #059669;
+      --success-soft: #ecfdf5;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.04);
+      --radius: 14px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #1f2937;
+      --border-strong: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #60a5fa;
+      --accent-soft: rgba(59, 130, 246, 0.14);
+      --success: #10b981;
+      --success-soft: rgba(16, 185, 129, 0.14);
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.14);
+      --shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 10px 30px rgba(0, 0, 0, 0.25);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 880px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo {
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 16px;
+      letter-spacing: -0.02em;
+      flex-shrink: 0;
+    }
+
+    .brand h1 {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+
+    .brand p {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .theme-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .theme-btn:hover { border-color: var(--border-strong); background: var(--surface-2); }
+
+    /* Tabs */
+    .tabs {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 4px;
+      gap: 4px;
+      margin-bottom: 20px;
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    .tab-btn {
+      flex: 1;
+      min-width: 110px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 600;
+      padding: 10px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    /* Main Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    /* Dropzone */
+    .dropzone {
+      border: 2px dashed var(--border-strong);
+      border-radius: 12px;
+      padding: 40px 24px;
+      text-align: center;
+      background: var(--surface-2);
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .drop-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: inline-grid;
+      place-items: center;
+      margin-bottom: 12px;
+      color: var(--accent);
+    }
+
+    .dropzone h2 {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .dropzone p {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .file-input { display: none; }
+
+    /* File list */
+    .file-list {
+      margin-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .file-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 13px;
+    }
+
+    .file-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .ext-badge {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 3px 7px;
+      border-radius: 6px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      flex-shrink: 0;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+    }
+
+    .ext-badge.pdf { background: rgba(220, 38, 38, 0.12); color: #dc2626; }
+    .ext-badge.pptx { background: rgba(234, 88, 12, 0.12); color: #ea580c; }
+    .ext-badge.xlsx, .ext-badge.xls, .ext-badge.csv { background: rgba(5, 150, 105, 0.12); color: #059669; }
+    .ext-badge.docx { background: rgba(37, 99, 235, 0.12); color: #2563eb; }
+
+    .file-name {
+      font-weight: 500;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .file-size {
+      color: var(--muted);
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+
+    .file-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      transition: all 0.12s;
+    }
+
+    .icon-btn:hover { background: var(--surface); border-color: var(--border); color: var(--text); }
+    .icon-btn.danger:hover { color: var(--danger); background: var(--danger-soft); }
+
+    /* Section label */
+    .section-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin: 22px 0 10px;
+    }
+
+    /* Format grid */
+    .format-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+      gap: 8px;
+    }
+
+    .fmt-btn {
+      padding: 10px 8px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      text-align: center;
+    }
+
+    .fmt-btn:hover:not(:disabled) {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .fmt-btn.selected {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .fmt-btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .fmt-sub {
+      display: block;
+      font-size: 10px;
+      font-weight: 400;
+      opacity: 0.8;
+      margin-top: 2px;
+    }
+
+    /* Options */
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+      padding: 14px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+    }
+
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .field select, .field input[type="text"] {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+    }
+
+    .field select:focus, .field input[type="text"]:focus {
+      border-color: var(--accent);
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 12px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .checkbox-row input { accent-color: var(--accent); width: 15px; height: 15px; }
+
+    /* Radio group */
+    .radio-cards {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .radio-card {
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      cursor: pointer;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      transition: all 0.15s;
+    }
+    .radio-card.selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .radio-card input { margin-top: 3px; accent-color: var(--accent); }
+    .radio-card strong { display: block; font-size: 13px; }
+    .radio-card span { font-size: 12px; color: var(--muted); }
+
+    /* Primary action button */
+    .action-row {
+      margin-top: 22px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .btn-primary {
+      flex: 1;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 13px 20px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.08s;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+    .btn-primary:active:not(:disabled) { transform: scale(0.99); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-ghost {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 10px;
+      padding: 13px 16px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .btn-ghost:hover { color: var(--text); border-color: var(--border-strong); }
+
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(255,255,255,0.35);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Result banner */
+    .result-box {
+      margin-top: 20px;
+      padding: 16px 18px;
+      border-radius: 12px;
+      background: var(--success-soft);
+      border: 1px solid rgba(5, 150, 105, 0.28);
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .result-box.show { display: flex; }
+
+    .result-info strong {
+      display: block;
+      font-size: 14px;
+      color: var(--text);
+    }
+    .result-info span {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .btn-download {
+      background: var(--success);
+      color: #fff;
+      text-decoration: none;
+      border-radius: 9px;
+      padding: 10px 18px;
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: opacity 0.15s;
+      white-space: nowrap;
+    }
+    .btn-download:hover { opacity: 0.9; }
+
+    /* History */
+    .history-card {
+      margin-top: 22px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 22px;
+      display: none;
+    }
+    .history-card.show { display: block; }
+    .history-card h3 {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 12px;
+    }
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .history-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 9px;
+      background: var(--surface-2);
+      font-size: 13px;
+    }
+    .history-item a {
+      color: var(--accent);
+      font-weight: 600;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .history-item a:hover { text-decoration: underline; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--text);
+      color: var(--surface);
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+      opacity: 0;
+      transition: all 0.25s ease;
+      z-index: 999;
+      max-width: 92vw;
+      text-align: center;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .toast.error { background: var(--danger); color: #fff; }
+
+    /* Quick reference pills */
+    .supported-note {
+      margin-top: 16px;
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    @media (max-width: 600px) {
+      .container { padding: 18px 14px 48px; }
+      .card { padding: 16px; }
+      .radio-cards { grid-template-columns: 1fr; }
+      .dropzone { padding: 28px 16px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="logo">M</div>
+        <div>
+          <h1>MorphDoc</h1>
+          <p>Convert PDF, PowerPoint, Excel, Word, Images &amp; more</p>
+        </div>
+      </div>
+      <button class="theme-btn" id="themeToggle" type="button" aria-label="Toggle theme">
+        <span id="themeIcon">☾</span> <span id="themeLabel">Dark</span>
+      </button>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="convert" type="button">Convert Files</button>
+      <button class="tab-btn" data-tab="merge" type="button">Merge PDF</button>
+      <button class="tab-btn" data-tab="split" type="button">Split PDF</button>
+    </nav>
+
+    <main class="card">
+      <!-- CONVERT PANEL -->
+      <section class="panel active" id="panel-convert">
+        <div class="dropzone" id="convertDrop">
+          <div class="drop-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          </div>
+          <h2>Drop files here or click to browse</h2>
+          <p>PDF, PPTX, XLSX, XLS, DOCX, CSV, TXT, MD, JSON, PNG, JPG, WEBP</p>
+          <input type="file" class="file-input" id="convertInput" multiple
+            accept=".pdf,.pptx,.xlsx,.xls,.docx,.csv,.txt,.md,.json,.png,.jpg,.jpeg,.webp" />
+        </div>
+
+        <div class="file-list" id="convertFileList"></div>
+
+        <div class="section-label">
+          <span>Convert to</span>
+          <span id="formatHint" style="text-transform:none;font-weight:500;">Upload a file to see compatible formats</span>
+        </div>
+
+        <div class="format-grid" id="formatGrid"></div>
+
+        <div class="section-label"><span>Options</span></div>
+        <div class="options-grid">
+          <div class="field">
+            <label for="optTheme">Visual Theme</label>
+            <select id="optTheme">
+              <option value="slate">Minimal Slate</option>
+              <option value="ocean">Ocean Blue</option>
+              <option value="forest">Forest Green</option>
+              <option value="ink">Warm Ink</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="optOrientation">PDF Orientation</label>
+            <select id="optOrientation">
+              <option value="portrait">Portrait (Auto for wide)</option>
+              <option value="landscape">Landscape</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="optPages">Page Range (PDF only)</label>
+            <input type="text" id="optPages" placeholder="All pages (e.g. 1-3, 5)" />
+          </div>
+          <div class="field">
+            <label for="optDpi">Image Quality (DPI)</label>
+            <select id="optDpi">
+              <option value="100">100 DPI (Fast)</option>
+              <option value="150" selected>150 DPI (Balanced)</option>
+              <option value="200">200 DPI (High)</option>
+              <option value="300">300 DPI (Print)</option>
+            </select>
+          </div>
+        </div>
+        <label class="checkbox-row">
+          <input type="checkbox" id="optCombineImages" checked />
+          <span>Combine multiple uploaded images into a single PDF or PowerPoint file</span>
+        </label>
+
+        <div class="action-row">
+          <button class="btn-primary" id="convertBtn" type="button" disabled>Convert Now</button>
+          <button class="btn-ghost" id="convertClearBtn" type="button">Clear</button>
+        </div>
+
+        <div class="result-box" id="convertResult"></div>
+      </section>
+
+      <!-- MERGE PDF PANEL -->
+      <section class="panel" id="panel-merge">
+        <div class="dropzone" id="mergeDrop">
+          <div class="drop-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg>
+          </div>
+          <h2>Drop 2 or more PDF files to merge</h2>
+          <p>Use ↑ ↓ buttons to arrange the exact page order</p>
+          <input type="file" class="file-input" id="mergeInput" multiple accept=".pdf" />
+        </div>
+
+        <div class="file-list" id="mergeFileList"></div>
+
+        <div class="action-row">
+          <button class="btn-primary" id="mergeBtn" type="button" disabled>Merge PDFs</button>
+          <button class="btn-ghost" id="mergeClearBtn" type="button">Clear</button>
+        </div>
+
+        <div class="result-box" id="mergeResult"></div>
+      </section>
+
+      <!-- SPLIT PDF PANEL -->
+      <section class="panel" id="panel-split">
+        <div class="dropzone" id="splitDrop">
+          <div class="drop-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg>
+          </div>
+          <h2>Drop a single PDF to split or extract pages</h2>
+          <p>Export every page as separate PDFs (ZIP) or extract a custom range</p>
+          <input type="file" class="file-input" id="splitInput" accept=".pdf" />
+        </div>
+
+        <div class="file-list" id="splitFileList"></div>
+
+        <div class="radio-cards" id="splitModes">
+          <label class="radio-card selected" data-mode="single">
+            <input type="radio" name="splitMode" value="single" checked />
+            <div>
+              <strong>Split every page (ZIP)</strong>
+              <span>Creates one PDF per page inside a zip archive</span>
+            </div>
+          </label>
+          <label class="radio-card" data-mode="range">
+            <input type="radio" name="splitMode" value="range" />
+            <div>
+              <strong>Extract range (Single PDF)</strong>
+              <span>Combines selected pages into a new PDF</span>
+            </div>
+          </label>
+        </div>
+
+        <div class="field" style="margin-top:14px;">
+          <label for="splitRange">Page Range (optional for ZIP, recommended for extract)</label>
+          <input type="text" id="splitRange" placeholder="e.g. 1-3, 5, 8-" />
+        </div>
+
+        <div class="action-row">
+          <button class="btn-primary" id="splitBtn" type="button" disabled>Split PDF</button>
+          <button class="btn-ghost" id="splitClearBtn" type="button">Clear</button>
+        </div>
+
+        <div class="result-box" id="splitResult"></div>
+      </section>
+    </main>
+
+    <section class="history-card" id="historyCard">
+      <h3>Recent Conversions</h3>
+      <div class="history-list" id="historyList"></div>
+    </section>
+
+    <p class="supported-note">
+      
+      PDF ↔ PowerPoint ↔ Excel ↔ Word ↔ CSV ↔ Images ↔ HTML ↔ JSON ↔ TXT ·.
+      <br>  © 2027 Morphdoc. All rights reserved.
+      
+    </p>
+
+   
+
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const FORMAT_LABELS = {
+      pdf: "PDF", pptx: "PPTX", xlsx: "XLSX", docx: "DOCX",
+      csv: "CSV", txt: "TXT", png: "PNG", jpg: "JPG",
+      webp: "WEBP", html: "HTML", json: "JSON"
+    };
+    const FORMAT_SUBS = {
+      pdf: "Document", pptx: "PowerPoint", xlsx: "Excel", docx: "Word",
+      csv: "Table", txt: "Plain text", png: "Image", jpg: "Photo",
+      webp: "Web image", html: "Web page", json: "Data"
+    };
+    const ALL_TARGETS = ["pdf", "pptx", "xlsx", "docx", "csv", "txt", "png", "jpg", "webp", "html", "json"];
+
+    let supportedMap = {
+      pdf: ["pptx", "xlsx", "docx", "csv", "txt", "png", "jpg", "html", "json"],
+      pptx: ["pdf", "xlsx", "docx", "txt", "png", "html", "json"],
+      xlsx: ["pdf", "pptx", "docx", "csv", "txt", "html", "json"],
+      xls: ["pdf", "pptx", "docx", "csv", "txt", "html", "json"],
+      csv: ["xlsx", "pdf", "pptx", "docx", "txt", "html", "json"],
+      docx: ["pdf", "pptx", "xlsx", "txt", "html", "json"],
+      txt: ["pdf", "pptx", "docx", "xlsx", "csv", "html", "json"],
+      md: ["pdf", "pptx", "docx", "xlsx", "html", "json"],
+      json: ["xlsx", "csv", "pdf", "pptx", "docx", "txt", "html"],
+      png: ["pdf", "pptx", "jpg", "webp"],
+      jpg: ["pdf", "pptx", "png", "webp"],
+      jpeg: ["pdf", "pptx", "png", "webp"],
+      webp: ["pdf", "pptx", "png", "jpg"]
+    };
+
+    // Fetch live registry
+    fetch("/api/formats").then(r => r.json()).then(d => {
+      if (d && d.outputs) { supportedMap = d.outputs; renderFormatGrid(); }
+    }).catch(() => {});
+
+    // State
+    let convertFiles = [];
+    let selectedTarget = "pptx";
+    let mergeFiles = [];
+    let splitFile = null;
+    let history = [];
+
+    // Theme
+    const root = document.documentElement;
+    const themeToggle = document.getElementById("themeToggle");
+    const themeIcon = document.getElementById("themeIcon");
+    const themeLabel = document.getElementById("themeLabel");
+    function setTheme(t) {
+      root.setAttribute("data-theme", t);
+      localStorage.setItem("morphdoc-theme", t);
+      themeIcon.textContent = t === "dark" ? "☀" : "☾";
+      themeLabel.textContent = t === "dark" ? "Light" : "Dark";
+    }
+    const savedTheme = localStorage.getItem("morphdoc-theme") ||
+      (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    setTheme(savedTheme);
+    themeToggle.addEventListener("click", () => {
+      setTheme(root.getAttribute("data-theme") === "dark" ? "light" : "dark");
+    });
+
+    // Toast
+    let toastTimer;
+    function showToast(msg, isError = false) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.className = "toast show" + (isError ? " error" : "");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 3200);
+    }
+
+    function fmtBytes(b) {
+      if (b < 1024) return b + " B";
+      if (b < 1048576) return (b / 1024).toFixed(1) + " KB";
+      return (b / 1048576).toFixed(2) + " MB";
+    }
+
+    function getExt(name) {
+      const i = name.lastIndexOf(".");
+      return i >= 0 ? name.slice(i + 1).toLowerCase() : "";
+    }
+
+    // Tabs
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById("panel-" + btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    // Dropzone helper
+    function wireDropzone(zoneId, inputId, onFiles) {
+      const zone = document.getElementById(zoneId);
+      const input = document.getElementById(inputId);
+      zone.addEventListener("click", () => input.click());
+      input.addEventListener("change", () => {
+        if (input.files.length) onFiles(Array.from(input.files));
+        input.value = "";
+      });
+      ["dragenter", "dragover"].forEach(ev => {
+        zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.add("dragover"); });
+      });
+      ["dragleave", "drop"].forEach(ev => {
+        zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.remove("dragover"); });
+      });
+      zone.addEventListener("drop", e => {
+        if (e.dataTransfer.files.length) onFiles(Array.from(e.dataTransfer.files));
+      });
+    }
+
+    // ---------- Convert Tab ----------
+    function renderFormatGrid() {
+      const grid = document.getElementById("formatGrid");
+      const hint = document.getElementById("formatHint");
+      let allowed = new Set(ALL_TARGETS);
+      if (convertFiles.length) {
+        const sets = convertFiles.map(f => new Set(supportedMap[getExt(f.name)] || []));
+        allowed = sets.reduce((acc, s) => new Set([...acc].filter(x => s.has(x))));
+        const exts = [...new Set(convertFiles.map(f => getExt(f.name).toUpperCase()))].join(", ");
+        hint.textContent = allowed.size
+          ? `Compatible outputs for ${exts}`
+          : "Selected files have no common output format";
+      } else {
+        hint.textContent = "Select a file to filter compatible formats";
+      }
+
+      if (allowed.size && !allowed.has(selectedTarget)) {
+        selectedTarget = [...allowed][0];
+      }
+
+      grid.innerHTML = "";
+      ALL_TARGETS.forEach(fmt => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "fmt-btn" + (fmt === selectedTarget && allowed.has(fmt) ? " selected" : "");
+        btn.disabled = convertFiles.length > 0 && !allowed.has(fmt);
+        btn.innerHTML = `${FORMAT_LABELS[fmt]}<span class="fmt-sub">${FORMAT_SUBS[fmt]}</span>`;
+        btn.addEventListener("click", () => {
+          selectedTarget = fmt;
+          renderFormatGrid();
+          updateConvertBtn();
+        });
+        grid.appendChild(btn);
+      });
+      updateConvertBtn();
+    }
+
+    function updateConvertBtn() {
+      const btn = document.getElementById("convertBtn");
+      const allowed = convertFiles.length
+        ? convertFiles.every(f => (supportedMap[getExt(f.name)] || []).includes(selectedTarget))
+        : false;
+      btn.disabled = !allowed;
+      btn.textContent = allowed
+        ? `Convert to ${FORMAT_LABELS[selectedTarget]}`
+        : "Convert Now";
+    }
+
+    function renderConvertFiles() {
+      const list = document.getElementById("convertFileList");
+      list.innerHTML = "";
+      convertFiles.forEach((f, idx) => {
+        const ext = getExt(f.name);
+        const item = document.createElement("div");
+        item.className = "file-item";
+        item.innerHTML = `
+          <div class="file-info">
+            <span class="ext-badge ${ext}">${ext || "FILE"}</span>
+            <span class="file-name" title="${f.name}">${f.name}</span>
+            <span class="file-size">${fmtBytes(f.size)}</span>
+          </div>
+          <div class="file-actions">
+            <button type="button" class="icon-btn danger" title="Remove">×</button>
+          </div>`;
+        item.querySelector("button").addEventListener("click", () => {
+          convertFiles.splice(idx, 1);
+          renderConvertFiles();
+        });
+        list.appendChild(item);
+      });
+      renderFormatGrid();
+    }
+
+    wireDropzone("convertDrop", "convertInput", files => {
+      convertFiles.push(...files);
+      renderConvertFiles();
+      document.getElementById("convertResult").classList.remove("show");
+    });
+
+    document.getElementById("convertClearBtn").addEventListener("click", () => {
+      convertFiles = [];
+      renderConvertFiles();
+      document.getElementById("convertResult").classList.remove("show");
+    });
+
+    document.getElementById("convertBtn").addEventListener("click", async () => {
+      const btn = document.getElementById("convertBtn");
+      const fd = new FormData();
+      convertFiles.forEach(f => fd.append("files", f));
+      fd.append("target", selectedTarget);
+      fd.append("theme", document.getElementById("optTheme").value);
+      fd.append("orientation", document.getElementById("optOrientation").value);
+      fd.append("page_range", document.getElementById("optPages").value);
+      fd.append("dpi", document.getElementById("optDpi").value);
+      fd.append("combine_images", document.getElementById("optCombineImages").checked);
+
+      btn.disabled = true;
+      btn.innerHTML = `<span class="spinner"></span> Converting...`;
+      try {
+        const res = await fetch("/api/convert", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Conversion failed");
+        showResult("convertResult", data);
+        addHistory(data);
+        showToast("Conversion complete!");
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        updateConvertBtn();
+      }
+    });
+
+    // ---------- Merge PDF Tab ----------
+    function renderMergeFiles() {
+      const list = document.getElementById("mergeFileList");
+      list.innerHTML = "";
+      mergeFiles.forEach((f, idx) => {
+        const item = document.createElement("div");
+        item.className = "file-item";
+        item.innerHTML = `
+          <div class="file-info">
+            <span class="ext-badge pdf">PDF</span>
+            <span class="file-name">${f.name}</span>
+            <span class="file-size">${fmtBytes(f.size)}</span>
+          </div>
+          <div class="file-actions">
+            <button type="button" class="icon-btn up" title="Move up" ${idx === 0 ? "disabled" : ""}>↑</button>
+            <button type="button" class="icon-btn down" title="Move down" ${idx === mergeFiles.length - 1 ? "disabled" : ""}>↓</button>
+            <button type="button" class="icon-btn danger rm" title="Remove">×</button>
+          </div>`;
+        item.querySelector(".up").addEventListener("click", () => {
+          [mergeFiles[idx - 1], mergeFiles[idx]] = [mergeFiles[idx], mergeFiles[idx - 1]];
+          renderMergeFiles();
+        });
+        item.querySelector(".down").addEventListener("click", () => {
+          [mergeFiles[idx], mergeFiles[idx + 1]] = [mergeFiles[idx + 1], mergeFiles[idx]];
+          renderMergeFiles();
+        });
+        item.querySelector(".rm").addEventListener("click", () => {
+          mergeFiles.splice(idx, 1);
+          renderMergeFiles();
+        });
+        list.appendChild(item);
+      });
+      document.getElementById("mergeBtn").disabled = mergeFiles.length < 2;
+    }
+
+    wireDropzone("mergeDrop", "mergeInput", files => {
+      const pdfs = files.filter(f => getExt(f.name) === "pdf");
+      if (pdfs.length < files.length) showToast("Only PDF files can be merged.", true);
+      mergeFiles.push(...pdfs);
+      renderMergeFiles();
+      document.getElementById("mergeResult").classList.remove("show");
+    });
+
+    document.getElementById("mergeClearBtn").addEventListener("click", () => {
+      mergeFiles = [];
+      renderMergeFiles();
+      document.getElementById("mergeResult").classList.remove("show");
+    });
+
+    document.getElementById("mergeBtn").addEventListener("click", async () => {
+      const btn = document.getElementById("mergeBtn");
+      const fd = new FormData();
+      mergeFiles.forEach(f => fd.append("files", f));
+      btn.disabled = true;
+      btn.innerHTML = `<span class="spinner"></span> Merging...`;
+      try {
+        const res = await fetch("/api/pdf/merge", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Merge failed");
+        showResult("mergeResult", data);
+        addHistory(data);
+        showToast("PDFs merged!");
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        btn.disabled = mergeFiles.length < 2;
+        btn.textContent = "Merge PDFs";
+      }
+    });
+
+    // ---------- Split PDF Tab ----------
+    document.querySelectorAll(".radio-card").forEach(card => {
+      card.addEventListener("click", () => {
+        document.querySelectorAll(".radio-card").forEach(c => c.classList.remove("selected"));
+        card.classList.add("selected");
+        card.querySelector("input").checked = true;
+      });
+    });
+
+    function renderSplitFile() {
+      const list = document.getElementById("splitFileList");
+      list.innerHTML = "";
+      if (splitFile) {
+        const item = document.createElement("div");
+        item.className = "file-item";
+        item.innerHTML = `
+          <div class="file-info">
+            <span class="ext-badge pdf">PDF</span>
+            <span class="file-name">${splitFile.name}</span>
+            <span class="file-size">${fmtBytes(splitFile.size)}</span>
+          </div>
+          <div class="file-actions">
+            <button type="button" class="icon-btn danger" title="Remove">×</button>
+          </div>`;
+        item.querySelector("button").addEventListener("click", () => {
+          splitFile = null;
+          renderSplitFile();
+        });
+        list.appendChild(item);
+      }
+      document.getElementById("splitBtn").disabled = !splitFile;
+    }
+
+    wireDropzone("splitDrop", "splitInput", files => {
+      const pdf = files.find(f => getExt(f.name) === "pdf");
+      if (!pdf) return showToast("Please select a PDF file.", true);
+      splitFile = pdf;
+      renderSplitFile();
+      document.getElementById("splitResult").classList.remove("show");
+    });
+
+    document.getElementById("splitClearBtn").addEventListener("click", () => {
+      splitFile = null;
+      renderSplitFile();
+      document.getElementById("splitResult").classList.remove("show");
+    });
+
+    document.getElementById("splitBtn").addEventListener("click", async () => {
+      const btn = document.getElementById("splitBtn");
+      const mode = document.querySelector('input[name="splitMode"]:checked').value;
+      const fd = new FormData();
+      fd.append("file", splitFile);
+      fd.append("mode", mode);
+      fd.append("page_range", document.getElementById("splitRange").value);
+      btn.disabled = true;
+      btn.innerHTML = `<span class="spinner"></span> Splitting...`;
+      try {
+        const res = await fetch("/api/pdf/split", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Split failed");
+        showResult("splitResult", data);
+        addHistory(data);
+        showToast("PDF split complete!");
+      } catch (err) {
+        showToast(err.message, true);
+      } finally {
+        btn.disabled = !splitFile;
+        btn.textContent = "Split PDF";
+      }
+    });
+
+    // Results & History
+    function showResult(elId, data) {
+      const box = document.getElementById(elId);
+      box.innerHTML = `
+        <div class="result-info">
+          <strong>${data.filename}</strong>
+          <span>${data.meta} · ${fmtBytes(data.size)} · ${data.elapsed_ms} ms</span>
+        </div>
+        <a class="btn-download" href="${data.download_url}" download="${data.filename}">
+          ↓ Download ${data.ext.toUpperCase()}
+        </a>`;
+      box.classList.add("show");
+    }
+
+    function addHistory(data) {
+      history.unshift(data);
+      history = history.slice(0, 8);
+      const card = document.getElementById("historyCard");
+      const list = document.getElementById("historyList");
+      card.classList.add("show");
+      list.innerHTML = history.map(h => `
+        <div class="history-item">
+          <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+            <strong>${h.filename}</strong>
+            <span style="color:var(--muted);font-size:12px;"> — ${h.meta} (${fmtBytes(h.size)})</span>
+          </div>
+          <a href="${h.download_url}" download="${h.filename}">Download</a>
+        </div>`).join("");
+    }
+
+    // Init
+    renderFormatGrid();
+  </script>
+</body>
+</html>
