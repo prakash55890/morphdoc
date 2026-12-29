@@ -89,6 +89,11 @@ async def home():
         return HTMLResponse(f.read())
 
 
+@app.get("/google20753dbadc0d8010.html", response_class=HTMLResponse)
+async def google_verify():
+    return "google-site-verification: google20753dbadc0d8010.html"
+
+
 @app.get("/api/health")
 async def health():
     return {"status": "ok", "formats": len(SUPPORTED_OUTPUTS)}
