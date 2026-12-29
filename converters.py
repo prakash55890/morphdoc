@@ -144,6 +144,11 @@ def _decode_bytes(data: bytes) -> str:
     return data.decode("utf-8", errors="replace")
 
 
+MAX_PDF_PAGES = 50
+MAX_IMAGE_PAGES = 30
+MAX_ROWS = 5000
+
+
 def parse_page_range(spec: Optional[str], total_pages: int) -> List[int]:
     """Parse 1-based page range string like '1-3,5,7-' into 0-based indices."""
     if not spec or not spec.strip():
@@ -219,6 +224,9 @@ def extract_pdf(data: bytes, page_range: Optional[str] = None) -> Dict[str, Any]
     doc = fitz.open(stream=data, filetype="pdf")
     total = len(doc)
     indices = parse_page_range(page_range, total)
+    if len(indices) > MAX_PDF_PAGES:
+        doc.close()
+        raise ValueError(f"Max {MAX_PDF_PAGES} pages at a time. Use a page range.")
     pages: List[Dict[str, Any]] = []
 
     with pdfplumber.open(io.BytesIO(data)) as plumber:
@@ -239,6 +247,7 @@ def extract_pdf(data: bytes, page_range: Optional[str] = None) -> Dict[str, Any]
                         tables.append(cleaned_tbl)
             except Exception:
                 pass
+            plumber.pages[idx].close()  # free this page's cache
             pages.append({
                 "index": idx + 1,
                 "text": text.strip(),
@@ -307,16 +316,25 @@ def extract_pptx(data: bytes) -> Dict[str, Any]:
 
 
 def extract_xlsx(data: bytes) -> Dict[str, Any]:
-    wb = load_workbook(io.BytesIO(data), data_only=True)
+    wb = load_workbook(io.BytesIO(data), data_only=True, read_only=True)
     sheets: List[Dict[str, Any]] = []
-    for name in wb.sheetnames:
-        ws = wb[name]
-        rows: List[List[Any]] = []
-        for row in ws.iter_rows(values_only=True):
-            vals = ["" if v is None else v for v in row]
-            if any(str(v).strip() for v in vals):
-                rows.append(vals)
-        sheets.append({"name": name, "rows": rows})
+    total = 0
+    try:
+        for ws in wb.worksheets:
+            ws.reset_dimensions()  # some files store wrong sheet sizes
+            rows: List[List[Any]] = []
+            for row in ws.iter_rows(values_only=True):
+                vals = ["" if v is None else v for v in row]
+                if any(str(v).strip() for v in vals):
+                    rows.append(vals)
+                    total += 1
+                    if total > MAX_ROWS:
+                        raise ValueError(f"Max {MAX_ROWS} rows per file.")
+            width = max((len(r) for r in rows), default=0)
+            rows = [r + [""] * (width - len(r)) for r in rows]
+            sheets.append({"name": ws.title, "rows": rows})
+    finally:
+        wb.close()
     return {"type": "xlsx", "sheets": sheets}
 
 
@@ -327,8 +345,12 @@ def extract_csv(data: bytes) -> Dict[str, Any]:
         dialect = csv.Sniffer().sniff(sample, delimiters=",;\t|")
     except csv.Error:
         dialect = csv.excel
-    reader = csv.reader(io.StringIO(text), dialect)
-    rows = [row for row in reader if any(cell.strip() for cell in row)]
+    rows: List[List[str]] = []
+    for row in csv.reader(io.StringIO(text), dialect):
+        if any(cell.strip() for cell in row):
+            rows.append(row)
+            if len(rows) > MAX_ROWS:
+                raise ValueError(f"Max {MAX_ROWS} rows per file.")
     return {"type": "csv", "sheets": [{"name": "Data", "rows": rows}]}
 
 
@@ -880,31 +902,28 @@ def build_pdf_from_images(images: List[Tuple[str, bytes]], orientation: str = "a
 
 
 def render_pdf_to_images(data: bytes, fmt: str = "png", dpi: int = 150, page_range: Optional[str] = None) -> Tuple[bytes, str, int]:
-    doc = fitz.open(stream=data, filetype="pdf")
-    indices = parse_page_range(page_range, len(doc))
-    zoom = max(0.5, min(4.0, dpi / 72.0))
-    mat = fitz.Matrix(zoom, zoom)
     ext = "jpg" if fmt == "jpg" else "png"
+    with fitz.open(stream=data, filetype="pdf") as doc:
+        indices = parse_page_range(page_range, len(doc))
+        if len(indices) > MAX_IMAGE_PAGES:
+            raise ValueError(f"Max {MAX_IMAGE_PAGES} pages at a time. Use a page range.")
 
-    rendered: List[Tuple[str, bytes]] = []
-    for idx in indices:
-        pix = doc[idx].get_pixmap(matrix=mat, alpha=False)
-        if ext == "jpg":
-            img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
-            b = io.BytesIO()
-            img.save(b, format="JPEG", quality=90)
-            rendered.append((f"page_{idx + 1}.jpg", b.getvalue()))
-        else:
-            rendered.append((f"page_{idx + 1}.png", pix.tobytes("png")))
-    doc.close()
+        def render(idx: int) -> bytes:
+            page = doc[idx]
+            area = max(1.0, page.rect.width * page.rect.height)
+            zoom = min(dpi / 72.0, (4_000_000 / area) ** 0.5)  # about 4 megapixels max
+            pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False)
+            return pix.tobytes(ext, jpg_quality=90)
 
-    if len(rendered) == 1:
-        return rendered[0][1], ext, 1
-    zbuf = io.BytesIO()
-    with zipfile.ZipFile(zbuf, "w", zipfile.ZIP_DEFLATED) as zf:
-        for fname, fbytes in rendered:
-            zf.writestr(fname, fbytes)
-    return zbuf.getvalue(), "zip", len(rendered)
+        if len(indices) == 1:
+            return render(indices[0]), ext, 1
+
+        # one page in memory at a time; images are already compressed
+        zbuf = io.BytesIO()
+        with zipfile.ZipFile(zbuf, "w", zipfile.ZIP_STORED) as zf:
+            for idx in indices:
+                zf.writestr(f"page_{idx + 1}.{ext}", render(idx))
+        return zbuf.getvalue(), "zip", len(indices)
 
 
 # ---------------------------------------------------------------------------

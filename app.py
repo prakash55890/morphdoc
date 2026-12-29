@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import io
 import os
+import tempfile
 import time
 import uuid
 import zipfile
@@ -14,7 +15,7 @@ from collections import OrderedDict
 from typing import Any, Dict, List, Optional
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from converters import (
@@ -33,16 +34,23 @@ app = FastAPI(title="MorphDoc — Universal Document Converter", version="1.0.0"
 if os.path.isdir(STATIC_DIR):
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
-# In-memory cache of recently converted files (capped at 40 entries)
-MAX_CACHE = 40
+# Converted files are kept on disk (not in RAM); only small metadata stays in memory
+MAX_CACHE = 10
+MAX_UPLOAD_MB = 15
+CACHE_DIR = tempfile.mkdtemp(prefix="morphdoc_")
 _RESULT_CACHE: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
 
 
 def _store_result(result: Dict[str, Any], source_name: str, target_fmt: str, elapsed_ms: int) -> Dict[str, Any]:
     job_id = uuid.uuid4().hex[:12]
-    _RESULT_CACHE[job_id] = result
+    path = os.path.join(CACHE_DIR, job_id)
+    with open(path, "wb") as f:
+        f.write(result["bytes"])
+    _RESULT_CACHE[job_id] = {"path": path, "filename": result["filename"], "mime": result["mime"]}
     while len(_RESULT_CACHE) > MAX_CACHE:
-        _RESULT_CACHE.popitem(last=False)
+        _, old = _RESULT_CACHE.popitem(last=False)
+        if os.path.exists(old["path"]):
+            os.remove(old["path"])
     return {
         "job_id": job_id,
         "filename": result["filename"],
@@ -54,6 +62,11 @@ def _store_result(result: Dict[str, Any], source_name: str, target_fmt: str, ela
         "elapsed_ms": elapsed_ms,
         "download_url": f"/api/download/{job_id}",
     }
+
+
+def _check_size(files: List[UploadFile]) -> None:
+    if sum(f.size or 0 for f in files) > MAX_UPLOAD_MB * 1024 * 1024:
+        raise HTTPException(status_code=413, detail=f"Max total upload is {MAX_UPLOAD_MB} MB.")
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -87,13 +100,14 @@ async def api_convert(
 ):
     if not files:
         raise HTTPException(status_code=400, detail="Please upload at least one file.")
+    _check_size(files)
 
     tgt = target.strip().lower().lstrip(".")
     options = {
         "theme": theme,
         "orientation": orientation,
         "page_range": page_range.strip() or None,
-        "dpi": max(72, min(300, dpi)),
+        "dpi": max(72, min(150, dpi)),
     }
 
     t0 = time.perf_counter()
@@ -151,6 +165,8 @@ async def api_convert(
         elapsed = int((time.perf_counter() - t0) * 1000)
         return JSONResponse(_store_result(zip_res, f"{len(loaded)} files", tgt, elapsed))
 
+    except HTTPException:
+        raise
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
@@ -161,6 +177,7 @@ async def api_convert(
 async def api_pdf_merge(files: List[UploadFile] = File(...)):
     if len(files) < 2:
         raise HTTPException(status_code=400, detail="Upload at least 2 PDF files to merge.")
+    _check_size(files)
     t0 = time.perf_counter()
     try:
         loaded = []
@@ -173,6 +190,8 @@ async def api_pdf_merge(files: List[UploadFile] = File(...)):
         result = merge_pdfs(loaded)
         elapsed = int((time.perf_counter() - t0) * 1000)
         return JSONResponse(_store_result(result, f"{len(loaded)} PDFs", "MERGED PDF", elapsed))
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Merge failed: {e}")
 
@@ -183,6 +202,7 @@ async def api_pdf_split(
     page_range: str = Form(""),
     mode: str = Form("single"),
 ):
+    _check_size([file])
     t0 = time.perf_counter()
     try:
         data = await file.read()
@@ -191,6 +211,8 @@ async def api_pdf_split(
         result = split_pdf(data, file.filename or "document.pdf", page_range=page_range.strip() or None, mode=mode)
         elapsed = int((time.perf_counter() - t0) * 1000)
         return JSONResponse(_store_result(result, file.filename or "document.pdf", "SPLIT PDF", elapsed))
+    except HTTPException:
+        raise
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
@@ -202,12 +224,7 @@ async def api_download(job_id: str):
     item = _RESULT_CACHE.get(job_id)
     if not item:
         raise HTTPException(status_code=404, detail="File expired or not found. Please convert again.")
-    safe_name = item["filename"].replace('"', "")
-    return Response(
-        content=item["bytes"],
-        media_type=item["mime"],
-        headers={"Content-Disposition": f'attachment; filename="{safe_name}"'},
-    )
+    return FileResponse(item["path"], media_type=item["mime"], filename=item["filename"])
 
 
 if __name__ == "__main__":
