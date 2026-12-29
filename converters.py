@@ -988,7 +988,7 @@ def convert_document(
             out_name = f"{stem}.{tgt}" if out_ext != "zip" else f"{stem}_pages.zip"
             return _result(out, out_name, out_ext, f"{count} page{'s' if count != 1 else ''} rendered at {dpi} DPI")
 
-        parsed = extract_pdf(data, page_range=page_range, with_tables=tgt not in ("pptx", "txt"))
+        parsed = extract_pdf(data, page_range=page_range, with_tables=False)
         pages = parsed["pages"]
         n_pages = len(pages)
 

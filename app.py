@@ -5,6 +5,7 @@ Run: uvicorn app:app --host 0.0.0.0 --port 8080
 
 from __future__ import annotations
 
+import asyncio
 import io
 import os
 import tempfile
@@ -15,6 +16,7 @@ from collections import OrderedDict
 from typing import Any, Dict, List, Optional
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -62,6 +64,15 @@ def _store_result(result: Dict[str, Any], source_name: str, target_fmt: str, ela
         "elapsed_ms": elapsed_ms,
         "download_url": f"/api/download/{job_id}",
     }
+
+
+# One conversion at a time (saves memory), in a background thread so the site stays responsive
+_convert_lock = asyncio.Lock()
+
+
+async def _run(fn, *args, **kwargs):
+    async with _convert_lock:
+        return await run_in_threadpool(fn, *args, **kwargs)
 
 
 def _check_size(files: List[UploadFile]) -> None:
@@ -125,18 +136,18 @@ async def api_convert(
         all_images = all(e in ("png", "jpg", "jpeg", "webp") for e in exts)
 
         if len(loaded) > 1 and all_images and combine_images and tgt == "pdf":
-            result = combine_images_to_pdf(loaded, orientation=orientation if orientation != "portrait" else "auto")
+            result = await _run(combine_images_to_pdf, loaded, orientation=orientation if orientation != "portrait" else "auto")
             elapsed = int((time.perf_counter() - t0) * 1000)
             return JSONResponse(_store_result(result, f"{len(loaded)} images", tgt, elapsed))
 
         if len(loaded) > 1 and all_images and combine_images and tgt == "pptx":
-            result = combine_images_to_pptx(loaded, theme=theme)
+            result = await _run(combine_images_to_pptx, loaded, theme=theme)
             elapsed = int((time.perf_counter() - t0) * 1000)
             return JSONResponse(_store_result(result, f"{len(loaded)} images", tgt, elapsed))
 
         if len(loaded) == 1:
             name, data = loaded[0]
-            result = convert_document(data, name, tgt, options)
+            result = await _run(convert_document, data, name, tgt, options)
             elapsed = int((time.perf_counter() - t0) * 1000)
             return JSONResponse(_store_result(result, name, tgt, elapsed))
 
@@ -145,7 +156,7 @@ async def api_convert(
         used_names = set()
         with zipfile.ZipFile(zbuf, "w", zipfile.ZIP_DEFLATED) as zf:
             for name, data in loaded:
-                res = convert_document(data, name, tgt, options)
+                res = await _run(convert_document, data, name, tgt, options)
                 out_name = res["filename"]
                 if out_name in used_names:
                     stem, ext = os.path.splitext(out_name)
@@ -187,7 +198,7 @@ async def api_pdf_merge(files: List[UploadFile] = File(...)):
                 loaded.append((f.filename or "doc.pdf", data))
         if len(loaded) < 2:
             raise HTTPException(status_code=400, detail="Need at least 2 non-empty PDFs.")
-        result = merge_pdfs(loaded)
+        result = await _run(merge_pdfs, loaded)
         elapsed = int((time.perf_counter() - t0) * 1000)
         return JSONResponse(_store_result(result, f"{len(loaded)} PDFs", "MERGED PDF", elapsed))
     except HTTPException:
@@ -208,7 +219,7 @@ async def api_pdf_split(
         data = await file.read()
         if not data:
             raise HTTPException(status_code=400, detail="Uploaded PDF is empty.")
-        result = split_pdf(data, file.filename or "document.pdf", page_range=page_range.strip() or None, mode=mode)
+        result = await _run(split_pdf, data, file.filename or "document.pdf", page_range=page_range.strip() or None, mode=mode)
         elapsed = int((time.perf_counter() - t0) * 1000)
         return JSONResponse(_store_result(result, file.filename or "document.pdf", "SPLIT PDF", elapsed))
     except HTTPException:
