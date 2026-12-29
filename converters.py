@@ -220,7 +220,7 @@ def _xml_escape(text: str) -> str:
 # Extractors
 # ---------------------------------------------------------------------------
 
-def extract_pdf(data: bytes, page_range: Optional[str] = None) -> Dict[str, Any]:
+def extract_pdf(data: bytes, page_range: Optional[str] = None, with_tables: bool = True) -> Dict[str, Any]:
     doc = fitz.open(stream=data, filetype="pdf")
     total = len(doc)
     indices = parse_page_range(page_range, total)
@@ -236,7 +236,7 @@ def extract_pdf(data: bytes, page_range: Optional[str] = None) -> Dict[str, Any]
             lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
             tables: List[List[List[str]]] = []
             try:
-                raw_tables = plumber.pages[idx].extract_tables() or []
+                raw_tables = (plumber.pages[idx].extract_tables() or []) if with_tables else []
                 for tbl in raw_tables:
                     cleaned_tbl = [
                         [(cell or "").replace("\n", " ").strip() for cell in row]
@@ -988,7 +988,7 @@ def convert_document(
             out_name = f"{stem}.{tgt}" if out_ext != "zip" else f"{stem}_pages.zip"
             return _result(out, out_name, out_ext, f"{count} page{'s' if count != 1 else ''} rendered at {dpi} DPI")
 
-        parsed = extract_pdf(data, page_range=page_range)
+        parsed = extract_pdf(data, page_range=page_range, with_tables=tgt not in ("pptx", "txt"))
         pages = parsed["pages"]
         n_pages = len(pages)
 
