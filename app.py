@@ -13,6 +13,7 @@ import time
 import uuid
 import zipfile
 from collections import OrderedDict
+from contextlib import asynccontextmanager
 from typing import Any, Dict, List, Optional
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
@@ -33,7 +34,14 @@ from converters import (
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(BASE_DIR, "static")
 
-app = FastAPI(title="MorphDoc — Universal Document Converter", version="1.0.0")
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    task = asyncio.create_task(_cleanup_loop())
+    yield
+    task.cancel()
+
+
+app = FastAPI(title="MorphDoc — Universal Document Converter", version="1.0.0", lifespan=lifespan)
 # Lets the static site (a different URL) call this API
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 if os.path.isdir(STATIC_DIR):
@@ -42,8 +50,24 @@ if os.path.isdir(STATIC_DIR):
 # Converted files are kept on disk (not in RAM); only small metadata stays in memory
 MAX_CACHE = 10
 MAX_UPLOAD_MB = 15
+FILE_TTL_SECONDS = 30 * 60  # converted files are deleted after 30 minutes
 CACHE_DIR = tempfile.mkdtemp(prefix="morphdoc_")
 _RESULT_CACHE: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
+
+
+def _purge_expired() -> None:
+    now = time.time()
+    for job_id, item in list(_RESULT_CACHE.items()):
+        if now - item["created"] >= FILE_TTL_SECONDS:
+            _RESULT_CACHE.pop(job_id, None)
+            if os.path.exists(item["path"]):
+                os.remove(item["path"])
+
+
+async def _cleanup_loop() -> None:
+    while True:
+        await asyncio.sleep(60)
+        _purge_expired()
 
 
 def _store_result(result: Dict[str, Any], source_name: str, target_fmt: str, elapsed_ms: int) -> Dict[str, Any]:
@@ -51,7 +75,7 @@ def _store_result(result: Dict[str, Any], source_name: str, target_fmt: str, ela
     path = os.path.join(CACHE_DIR, job_id)
     with open(path, "wb") as f:
         f.write(result["bytes"])
-    _RESULT_CACHE[job_id] = {"path": path, "filename": result["filename"], "mime": result["mime"]}
+    _RESULT_CACHE[job_id] = {"path": path, "filename": result["filename"], "mime": result["mime"], "created": time.time()}
     while len(_RESULT_CACHE) > MAX_CACHE:
         _, old = _RESULT_CACHE.popitem(last=False)
         if os.path.exists(old["path"]):
@@ -241,6 +265,7 @@ async def api_pdf_split(
 
 @app.get("/api/download/{job_id}")
 async def api_download(job_id: str):
+    _purge_expired()
     item = _RESULT_CACHE.get(job_id)
     if not item:
         raise HTTPException(status_code=404, detail="File expired or not found. Please convert again.")

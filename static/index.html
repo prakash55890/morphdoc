@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="static/Style.css">
 </head>
 <body>
-  <canvas id="particles" aria-hidden="true"></canvas>
+  <canvas id="particles" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none"></canvas>
   <div class="maint" id="maint" hidden>
     <h1>🛠️ Under Maintenance</h1>
     <p>MorphDoc thodi der mein ready ho jayega.</p>
@@ -45,7 +45,7 @@
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
           </div>
           <h2>Drop files here or click to browse</h2>
-          <p>PDF, PPTX, XLSX, XLS, DOCX, CSV, TXT, MD, JSON, PNG, JPG, WEBP</p>
+          <p>PDF, PPTX, XLSX, XLS, DOCX, CSV, TXT, MD, JSON, PNG, JPG, WEBP · Max 15 MB total</p>
           <input type="file" class="file-input" id="convertInput" multiple
             accept=".pdf,.pptx,.xlsx,.xls,.docx,.csv,.txt,.md,.json,.png,.jpg,.jpeg,.webp" />
         </div>
@@ -111,7 +111,7 @@
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/></svg>
           </div>
           <h2>Drop 2 or more PDF files to merge</h2>
-          <p>Use ↑ ↓ buttons to arrange the exact page order</p>
+          <p>Use ↑ ↓ buttons to arrange the exact page order · Max 15 MB total</p>
           <input type="file" class="file-input" id="mergeInput" multiple accept=".pdf" />
         </div>
 
@@ -132,7 +132,7 @@
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg>
           </div>
           <h2>Drop a single PDF to split or extract pages</h2>
-          <p>Export every page as separate PDFs (ZIP) or extract a custom range</p>
+          <p>Export every page as separate PDFs (ZIP) or extract a custom range · Max 15 MB</p>
           <input type="file" class="file-input" id="splitInput" accept=".pdf" />
         </div>
 
@@ -178,6 +178,7 @@
       
       PDF ↔ PowerPoint ↔ Excel ↔ Word ↔ CSV ↔ Images ↔ HTML ↔ JSON ↔ TXT ·.
       <br>  © 2027 Morphdoc. All rights reserved.
+      <br> Converted files are deleted after 30 minutes.
       <br> Made by Prakash </p>
       
     </p>
@@ -290,6 +291,15 @@
       return i >= 0 ? name.slice(i + 1).toLowerCase() : "";
     }
 
+    // Upload limit (app.py ke MAX_UPLOAD_MB jaisa hi rakho)
+    const MAX_UPLOAD_MB = 15;
+    function fitsLimit(files) {
+      const total = files.reduce((sum, f) => sum + f.size, 0);
+      if (total <= MAX_UPLOAD_MB * 1024 * 1024) return true;
+      showToast(`Too large: ${fmtBytes(total)}. Max total upload is ${MAX_UPLOAD_MB} MB.`, true);
+      return false;
+    }
+
     // Tabs
     document.querySelectorAll(".tab-btn").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -394,6 +404,7 @@
     }
 
     wireDropzone("convertDrop", "convertInput", files => {
+      if (!fitsLimit([...convertFiles, ...files])) return;
       convertFiles.push(...files);
       renderConvertFiles();
       document.getElementById("convertResult").classList.remove("show");
@@ -470,6 +481,7 @@
     wireDropzone("mergeDrop", "mergeInput", files => {
       const pdfs = files.filter(f => getExt(f.name) === "pdf");
       if (pdfs.length < files.length) showToast("Only PDF files can be merged.", true);
+      if (!fitsLimit([...mergeFiles, ...pdfs])) return;
       mergeFiles.push(...pdfs);
       renderMergeFiles();
       document.getElementById("mergeResult").classList.remove("show");
@@ -538,6 +550,7 @@
     wireDropzone("splitDrop", "splitInput", files => {
       const pdf = files.find(f => getExt(f.name) === "pdf");
       if (!pdf) return showToast("Please select a PDF file.", true);
+      if (!fitsLimit([pdf])) return;
       splitFile = pdf;
       renderSplitFile();
       document.getElementById("splitResult").classList.remove("show");
