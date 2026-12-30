@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <link rel="icon" type="image/jpeg" href="/static/favicon.jpeg">
+  <link rel="icon" type="image/jpeg" href="https://morphdoc.onrender.com/static/favicon.jpeg">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>MorphDoc — Universal Document Converter</title>
@@ -583,9 +583,19 @@
       .radio-cards { grid-template-columns: 1fr; }
       .dropzone { padding: 28px 16px; }
     }
+    .maint { position:fixed; inset:0; z-index:1000; background:var(--bg); display:flex; flex-direction:column;
+             align-items:center; justify-content:center; gap:14px; text-align:center; padding:24px; }
+    .maint[hidden] { display:none; }
+    .maint p { color:var(--muted); }
+    .maint .spinner { width:36px; height:36px; border:4px solid var(--border); border-top-color:var(--accent); }
   </style>
 </head>
 <body>
+  <div class="maint" id="maint" hidden>
+    <h1>🛠️ Under Maintenance</h1>
+    <p>MorphDoc thodi der mein ready ho jayega.</p>
+    <div class="spinner"></div>
+  </div>
   <div class="container">
     <header>
       <div class="brand">
@@ -758,6 +768,26 @@
   <div class="toast" id="toast"></div>
 
   <script>
+    const API = "https://morphdoc.onrender.com";
+
+    // Backend so raha ho to "Under Maintenance" dikhao, jaagte hi hata do
+    const maint = document.getElementById("maint");
+    const maintTimer = setTimeout(() => { maint.hidden = false; }, 1500);
+    async function wakeBackend() {
+      try {
+        const res = await fetch(API + "/health", { cache: "no-store" });
+        const data = await res.json();
+        if (data.status === "ok") {
+          clearTimeout(maintTimer);
+          maint.hidden = true;
+          loadFormats();
+          return;
+        }
+      } catch (e) { /* abhi jaag raha hai */ }
+      maint.hidden = false;
+      setTimeout(wakeBackend, 5000);
+    }
+
     const FORMAT_LABELS = {
       pdf: "PDF", pptx: "PPTX", xlsx: "XLSX", docx: "DOCX",
       csv: "CSV", txt: "TXT", png: "PNG", jpg: "JPG",
@@ -787,9 +817,11 @@
     };
 
     // Fetch live registry
-    fetch("/api/formats").then(r => r.json()).then(d => {
+    function loadFormats() {
+      fetch(API + "/api/formats").then(r => r.json()).then(d => {
       if (d && d.outputs) { supportedMap = d.outputs; renderFormatGrid(); }
     }).catch(() => {});
+    }
 
     // State
     let convertFiles = [];
@@ -966,7 +998,7 @@
       btn.disabled = true;
       btn.innerHTML = `<span class="spinner"></span> Converting...`;
       try {
-        const res = await fetch("/api/convert", { method: "POST", body: fd });
+        const res = await fetch(API + "/api/convert", { method: "POST", body: fd });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Conversion failed");
         showResult("convertResult", data);
@@ -1035,7 +1067,7 @@
       btn.disabled = true;
       btn.innerHTML = `<span class="spinner"></span> Merging...`;
       try {
-        const res = await fetch("/api/pdf/merge", { method: "POST", body: fd });
+        const res = await fetch(API + "/api/pdf/merge", { method: "POST", body: fd });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Merge failed");
         showResult("mergeResult", data);
@@ -1106,7 +1138,7 @@
       btn.disabled = true;
       btn.innerHTML = `<span class="spinner"></span> Splitting...`;
       try {
-        const res = await fetch("/api/pdf/split", { method: "POST", body: fd });
+        const res = await fetch(API + "/api/pdf/split", { method: "POST", body: fd });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Split failed");
         showResult("splitResult", data);
@@ -1123,6 +1155,7 @@
     // Results & History
     function showResult(elId, data) {
       const box = document.getElementById(elId);
+      data.download_url = new URL(data.download_url, API).href;
       box.innerHTML = `
         <div class="result-info">
           <strong>${data.filename}</strong>
@@ -1152,6 +1185,7 @@
 
     // Init
     renderFormatGrid();
+    wakeBackend();
   </script>
 </body>
 </html>

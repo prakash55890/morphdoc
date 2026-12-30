@@ -17,6 +17,7 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -33,6 +34,8 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(BASE_DIR, "static")
 
 app = FastAPI(title="MorphDoc — Universal Document Converter", version="1.0.0")
+# Lets the static site (a different URL) call this API
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 if os.path.isdir(STATIC_DIR):
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
@@ -94,6 +97,7 @@ async def google_verify():
     return "google-site-verification: google20753dbadc0d8010.html"
 
 
+@app.get("/health")
 @app.get("/api/health")
 async def health():
     return {"status": "ok", "formats": len(SUPPORTED_OUTPUTS)}
