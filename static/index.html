@@ -6,591 +6,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>MorphDoc — Universal Document Converter</title>
   <meta name="description" content="Convert PDF, PowerPoint (PPTX), Excel (XLSX), Word (DOCX), CSV, Images, TXT, HTML, and JSON effortlessly." />
-  <style>
-    :root {
-      --bg: #f6f7f9;
-      --surface: #ffffff;
-      --surface-2: #f1f4f8;
-      --border: #e2e8f0;
-      --border-strong: #cbd5e1;
-      --text: #0f172a;
-      --muted: #64748b;
-      --accent: #2563eb;
-      --accent-hover: #1d4ed8;
-      --accent-soft: #eff6ff;
-      --success: #059669;
-      --success-soft: #ecfdf5;
-      --danger: #dc2626;
-      --danger-soft: #fef2f2;
-      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.04);
-      --radius: 14px;
-    }
-
-    [data-theme="dark"] {
-      --bg: #0b1120;
-      --surface: #111827;
-      --surface-2: #1e293b;
-      --border: #1f2937;
-      --border-strong: #334155;
-      --text: #f1f5f9;
-      --muted: #94a3b8;
-      --accent: #3b82f6;
-      --accent-hover: #60a5fa;
-      --accent-soft: rgba(59, 130, 246, 0.14);
-      --success: #10b981;
-      --success-soft: rgba(16, 185, 129, 0.14);
-      --danger: #f87171;
-      --danger-soft: rgba(248, 113, 113, 0.14);
-      --shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 10px 30px rgba(0, 0, 0, 0.25);
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
-    body {
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Inter, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
-      min-height: 100vh;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    .container {
-      max-width: 880px;
-      margin: 0 auto;
-      padding: 28px 20px 64px;
-    }
-
-    /* Header */
-    header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 16px;
-      margin-bottom: 28px;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .logo {
-      width: 40px;
-      height: 40px;
-      border-radius: 10px;
-      background: var(--accent);
-      color: #fff;
-      display: grid;
-      place-items: center;
-      font-weight: 700;
-      font-size: 16px;
-      letter-spacing: -0.02em;
-      flex-shrink: 0;
-    }
-
-    .brand h1 {
-      font-size: 20px;
-      font-weight: 700;
-      letter-spacing: -0.02em;
-      line-height: 1.2;
-    }
-
-    .brand p {
-      font-size: 13px;
-      color: var(--muted);
-    }
-
-    .theme-btn {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--text);
-      border-radius: 10px;
-      padding: 8px 12px;
-      font-size: 13px;
-      font-weight: 500;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: border-color 0.15s, background 0.15s;
-    }
-    .theme-btn:hover { border-color: var(--border-strong); background: var(--surface-2); }
-
-    /* Tabs */
-    .tabs {
-      display: inline-flex;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 4px;
-      gap: 4px;
-      margin-bottom: 20px;
-      width: 100%;
-      overflow-x: auto;
-    }
-
-    .tab-btn {
-      flex: 1;
-      min-width: 110px;
-      border: none;
-      background: transparent;
-      color: var(--muted);
-      font-size: 14px;
-      font-weight: 600;
-      padding: 10px 16px;
-      border-radius: 8px;
-      cursor: pointer;
-      transition: all 0.15s;
-      white-space: nowrap;
-    }
-
-    .tab-btn:hover { color: var(--text); }
-    .tab-btn.active {
-      background: var(--accent);
-      color: #fff;
-    }
-
-    /* Main Card */
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 24px;
-      box-shadow: var(--shadow);
-    }
-
-    .panel { display: none; }
-    .panel.active { display: block; }
-
-    /* Dropzone */
-    .dropzone {
-      border: 2px dashed var(--border-strong);
-      border-radius: 12px;
-      padding: 40px 24px;
-      text-align: center;
-      background: var(--surface-2);
-      cursor: pointer;
-      transition: all 0.18s ease;
-    }
-
-    .dropzone:hover, .dropzone.dragover {
-      border-color: var(--accent);
-      background: var(--accent-soft);
-    }
-
-    .drop-icon {
-      width: 48px;
-      height: 48px;
-      border-radius: 12px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      display: inline-grid;
-      place-items: center;
-      margin-bottom: 12px;
-      color: var(--accent);
-    }
-
-    .dropzone h2 {
-      font-size: 16px;
-      font-weight: 600;
-      margin-bottom: 4px;
-    }
-
-    .dropzone p {
-      font-size: 13px;
-      color: var(--muted);
-    }
-
-    .file-input { display: none; }
-
-    /* File list */
-    .file-list {
-      margin-top: 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .file-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 10px 14px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      font-size: 13px;
-    }
-
-    .file-info {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 0;
-    }
-
-    .ext-badge {
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      padding: 3px 7px;
-      border-radius: 6px;
-      background: var(--accent-soft);
-      color: var(--accent);
-      flex-shrink: 0;
-      font-family: ui-monospace, SFMono-Regular, monospace;
-    }
-
-    .ext-badge.pdf { background: rgba(220, 38, 38, 0.12); color: #dc2626; }
-    .ext-badge.pptx { background: rgba(234, 88, 12, 0.12); color: #ea580c; }
-    .ext-badge.xlsx, .ext-badge.xls, .ext-badge.csv { background: rgba(5, 150, 105, 0.12); color: #059669; }
-    .ext-badge.docx { background: rgba(37, 99, 235, 0.12); color: #2563eb; }
-
-    .file-name {
-      font-weight: 500;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    .file-size {
-      color: var(--muted);
-      font-size: 12px;
-      flex-shrink: 0;
-    }
-
-    .file-actions {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      flex-shrink: 0;
-    }
-
-    .icon-btn {
-      width: 28px;
-      height: 28px;
-      border-radius: 7px;
-      border: 1px solid transparent;
-      background: transparent;
-      color: var(--muted);
-      cursor: pointer;
-      display: grid;
-      place-items: center;
-      font-size: 14px;
-      transition: all 0.12s;
-    }
-
-    .icon-btn:hover { background: var(--surface); border-color: var(--border); color: var(--text); }
-    .icon-btn.danger:hover { color: var(--danger); background: var(--danger-soft); }
-
-    /* Section label */
-    .section-label {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 12px;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      color: var(--muted);
-      margin: 22px 0 10px;
-    }
-
-    /* Format grid */
-    .format-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
-      gap: 8px;
-    }
-
-    .fmt-btn {
-      padding: 10px 8px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--text);
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.15s;
-      text-align: center;
-    }
-
-    .fmt-btn:hover:not(:disabled) {
-      border-color: var(--accent);
-      background: var(--accent-soft);
-    }
-
-    .fmt-btn.selected {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
-    }
-
-    .fmt-btn:disabled {
-      opacity: 0.35;
-      cursor: not-allowed;
-    }
-
-    .fmt-sub {
-      display: block;
-      font-size: 10px;
-      font-weight: 400;
-      opacity: 0.8;
-      margin-top: 2px;
-    }
-
-    /* Options */
-    .options-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-      gap: 12px;
-      padding: 14px;
-      border-radius: 10px;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-    }
-
-    .field label {
-      display: block;
-      font-size: 12px;
-      font-weight: 600;
-      color: var(--muted);
-      margin-bottom: 5px;
-    }
-
-    .field select, .field input[type="text"] {
-      width: 100%;
-      padding: 8px 10px;
-      border-radius: 8px;
-      border: 1px solid var(--border-strong);
-      background: var(--surface);
-      color: var(--text);
-      font-size: 13px;
-      outline: none;
-    }
-
-    .field select:focus, .field input[type="text"]:focus {
-      border-color: var(--accent);
-    }
-
-    .checkbox-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-top: 12px;
-      font-size: 13px;
-      color: var(--muted);
-    }
-
-    .checkbox-row input { accent-color: var(--accent); width: 15px; height: 15px; }
-
-    /* Radio group */
-    .radio-cards {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin-top: 12px;
-    }
-
-    .radio-card {
-      padding: 12px 14px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: var(--surface-2);
-      cursor: pointer;
-      display: flex;
-      align-items: flex-start;
-      gap: 10px;
-      transition: all 0.15s;
-    }
-    .radio-card.selected {
-      border-color: var(--accent);
-      background: var(--accent-soft);
-    }
-    .radio-card input { margin-top: 3px; accent-color: var(--accent); }
-    .radio-card strong { display: block; font-size: 13px; }
-    .radio-card span { font-size: 12px; color: var(--muted); }
-
-    /* Primary action button */
-    .action-row {
-      margin-top: 22px;
-      display: flex;
-      gap: 10px;
-      align-items: center;
-    }
-
-    .btn-primary {
-      flex: 1;
-      background: var(--accent);
-      color: #fff;
-      border: none;
-      border-radius: 10px;
-      padding: 13px 20px;
-      font-size: 15px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 0.15s, transform 0.08s;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-    }
-    .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
-    .btn-primary:active:not(:disabled) { transform: scale(0.99); }
-    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
-
-    .btn-ghost {
-      background: transparent;
-      border: 1px solid var(--border);
-      color: var(--muted);
-      border-radius: 10px;
-      padding: 13px 16px;
-      font-size: 14px;
-      font-weight: 500;
-      cursor: pointer;
-    }
-    .btn-ghost:hover { color: var(--text); border-color: var(--border-strong); }
-
-    .spinner {
-      width: 16px;
-      height: 16px;
-      border: 2px solid rgba(255,255,255,0.35);
-      border-top-color: #fff;
-      border-radius: 50%;
-      animation: spin 0.7s linear infinite;
-    }
-    @keyframes spin { to { transform: rotate(360deg); } }
-
-    /* Result banner */
-    .result-box {
-      margin-top: 20px;
-      padding: 16px 18px;
-      border-radius: 12px;
-      background: var(--success-soft);
-      border: 1px solid rgba(5, 150, 105, 0.28);
-      display: none;
-      align-items: center;
-      justify-content: space-between;
-      gap: 14px;
-      flex-wrap: wrap;
-    }
-    .result-box.show { display: flex; }
-
-    .result-info strong {
-      display: block;
-      font-size: 14px;
-      color: var(--text);
-    }
-    .result-info span {
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    .btn-download {
-      background: var(--success);
-      color: #fff;
-      text-decoration: none;
-      border-radius: 9px;
-      padding: 10px 18px;
-      font-size: 13px;
-      font-weight: 600;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: opacity 0.15s;
-      white-space: nowrap;
-    }
-    .btn-download:hover { opacity: 0.9; }
-
-    /* History */
-    .history-card {
-      margin-top: 22px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 18px 22px;
-      display: none;
-    }
-    .history-card.show { display: block; }
-    .history-card h3 {
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--muted);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      margin-bottom: 12px;
-    }
-    .history-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .history-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 10px 12px;
-      border-radius: 9px;
-      background: var(--surface-2);
-      font-size: 13px;
-    }
-    .history-item a {
-      color: var(--accent);
-      font-weight: 600;
-      text-decoration: none;
-      white-space: nowrap;
-    }
-    .history-item a:hover { text-decoration: underline; }
-
-    /* Toast */
-    .toast {
-      position: fixed;
-      bottom: 24px;
-      left: 50%;
-      transform: translateX(-50%) translateY(80px);
-      background: var(--text);
-      color: var(--surface);
-      padding: 10px 18px;
-      border-radius: 10px;
-      font-size: 13px;
-      font-weight: 500;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.2);
-      opacity: 0;
-      transition: all 0.25s ease;
-      z-index: 999;
-      max-width: 92vw;
-      text-align: center;
-    }
-    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-    .toast.error { background: var(--danger); color: #fff; }
-
-    /* Quick reference pills */
-    .supported-note {
-      margin-top: 16px;
-      font-size: 12px;
-      color: var(--muted);
-      text-align: center;
-    }
-
-    @media (max-width: 600px) {
-      .container { padding: 18px 14px 48px; }
-      .card { padding: 16px; }
-      .radio-cards { grid-template-columns: 1fr; }
-      .dropzone { padding: 28px 16px; }
-    }
-    .maint { position:fixed; inset:0; z-index:1000; background:var(--bg); display:flex; flex-direction:column;
-             align-items:center; justify-content:center; gap:14px; text-align:center; padding:24px; }
-    .maint[hidden] { display:none; }
-    .maint p { color:var(--muted); }
-    .maint .spinner { width:36px; height:36px; border:4px solid var(--border); border-top-color:var(--accent); }
-  </style>
+  <!-- pehla path static site ke liye, doosra FastAPI ke liye -->
+  <link rel="stylesheet" href="Style.css">
+  <link rel="stylesheet" href="static/Style.css">
 </head>
 <body>
+  <canvas id="particles" aria-hidden="true"></canvas>
   <div class="maint" id="maint" hidden>
     <h1>🛠️ Under Maintenance</h1>
     <p>MorphDoc thodi der mein ready ho jayega.</p>
@@ -1186,6 +607,93 @@
     // Init
     renderFormatGrid();
     wakeBackend();
+  </script>
+  <script>
+    // Cursor ke saath chalne wala background: grid + glow + dots
+    (function () {
+      const c = document.getElementById("particles"), x = c.getContext("2d");
+      const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const GRID = 100, LINK = 150, CURSOR_LINK = 200;
+      let w, h, dots;
+      let mouse = null;                        // cursor kahan hai
+      let ease = { x: 0, y: 0 };               // cursor ko aaram se follow karta point
+
+      function setup() {
+        const r = window.devicePixelRatio || 1;
+        w = innerWidth; h = innerHeight;
+        c.width = w * r; c.height = h * r;
+        x.setTransform(r, 0, 0, r, 0, 0);
+        ease = { x: w * 0.8, y: h * 0.15 };
+        const n = Math.min(90, Math.max(25, Math.floor(w * h / 16000)));
+        dots = Array.from({ length: n }, () => ({
+          x: Math.random() * w, y: Math.random() * h,
+          vx: (Math.random() - 0.5) * 0.35, vy: (Math.random() - 0.5) * 0.35,
+          s: 1.5 + Math.random() * 1.2,
+          depth: 0.01 + Math.random() * 0.04   // parallax kitna
+        }));
+      }
+
+      function line(a, b, alpha) {
+        x.strokeStyle = "rgba(59,130,246," + alpha + ")";
+        x.beginPath(); x.moveTo(a.x, a.y); x.lineTo(b.x, b.y); x.stroke();
+      }
+
+      function dot(p, size) {
+        x.fillStyle = "#3b82f6";
+        x.beginPath(); x.arc(p.x, p.y, size, 0, Math.PI * 2); x.fill();
+      }
+
+      function draw() {
+        const target = mouse || { x: w * 0.8, y: h * 0.15 };
+        ease.x += (target.x - ease.x) * 0.08;
+        ease.y += (target.y - ease.y) * 0.08;
+        const dx = ease.x - w / 2, dy = ease.y - h / 2;
+        x.clearRect(0, 0, w, h);
+
+        // glow cursor ke peeche
+        const g = x.createRadialGradient(ease.x, ease.y, 0, ease.x, ease.y, 450);
+        g.addColorStop(0, "rgba(59,130,246,0.14)");
+        g.addColorStop(1, "rgba(59,130,246,0)");
+        x.fillStyle = g; x.fillRect(0, 0, w, h);
+
+        // grid thoda ulta khisakta hai
+        x.strokeStyle = "rgba(128,140,160,0.12)"; x.lineWidth = 1;
+        x.beginPath();
+        for (let gx = ((-dx * 0.03) % GRID + GRID) % GRID; gx < w; gx += GRID) { x.moveTo(gx, 0); x.lineTo(gx, h); }
+        for (let gy = ((-dy * 0.03) % GRID + GRID) % GRID; gy < h; gy += GRID) { x.moveTo(0, gy); x.lineTo(w, gy); }
+        x.stroke();
+
+        const pts = dots.map(d => {
+          if (!still) {
+            d.x = (d.x + d.vx + w) % w;
+            d.y = (d.y + d.vy + h) % h;
+          }
+          return { x: d.x + dx * d.depth, y: d.y + dy * d.depth, s: d.s };
+        });
+
+        pts.forEach((p, i) => {
+          for (let j = i + 1; j < pts.length; j++) {
+            const dist = Math.hypot(p.x - pts[j].x, p.y - pts[j].y);
+            if (dist < LINK) line(p, pts[j], (1 - dist / LINK) * 0.18);
+          }
+          if (mouse) {
+            const dist = Math.hypot(p.x - ease.x, p.y - ease.y);
+            if (dist < CURSOR_LINK) line(p, ease, (1 - dist / CURSOR_LINK) * 0.7);
+          }
+          dot(p, p.s);
+        });
+        if (mouse) dot(ease, 3.8);
+        if (!still) requestAnimationFrame(draw);
+      }
+
+      addEventListener("resize", () => { setup(); if (still) draw(); });
+      if (!still) {
+        addEventListener("pointermove", e => { mouse = { x: e.clientX, y: e.clientY }; });
+        document.documentElement.addEventListener("pointerleave", () => { mouse = null; });
+      }
+      setup();
+      draw();
+    })();
   </script>
 </body>
 </html>
