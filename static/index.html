@@ -871,12 +871,13 @@
       const iceCanvas = document.getElementById("nyIcefall");
       if (!overlay || !canvas || !iceCanvas) return;
 
-      // Show through 7 January 2027 (local browser date).
-      const now = new Date();
-      if (now >= new Date(2027, 0, 8)) {
-        overlay.remove();
-        return;
-      }
+      
+     // Show through 3 January 2027
+const now = new Date();
+if (now >= new Date("2027-01-04T00:00:00+05:30")) {
+  overlay.remove();
+  return;
+}
 
       const ctx = canvas.getContext("2d");
       const iceCtx = iceCanvas.getContext("2d");
@@ -982,6 +983,15 @@
   <script id="morphdocWinterScript">
     (() => {
       const canvas = document.getElementById("morphdocWinterSnow");
+
+      // Winter effect through 15 January 2027
+const winterExpiry = new Date("2027-01-16T00:00:00+05:30");
+
+if (new Date() >= winterExpiry) {
+  document.getElementById("morphdocWinterSnow")?.remove();
+  document.getElementById("morphdocWinterFrost")?.remove();
+  return;
+}
       if (!canvas || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       const ctx = canvas.getContext("2d", { alpha: true });
       if (!ctx) return;
