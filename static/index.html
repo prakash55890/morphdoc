@@ -1,9 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <link rel="icon" type="image/jpeg" href="https://morphdoc.onrender.com/static/favicon.jpeg">
-    <link rel="icon" type="image/jpeg" href="https://morphdoc.onrender.com/static/favicon1.jpeg">
-  
+  <link rel="icon" type="image/png" href="https://morphdoc.onrender.com/static/favicon.png">
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>MorphDoc — Universal Document Converter</title>
@@ -11,6 +9,11 @@
   <!-- pehla path static site ke liye, doosra FastAPI ke liye -->
   <link rel="stylesheet" href="Style.css">
   <link rel="stylesheet" href="static/Style.css">
+  <style>
+    .site-logo { display: block; width: 300px; max-width: 62vw; height: auto; }
+    .logo-dark, [data-theme="dark"] .logo-light { display: none; }
+    [data-theme="dark"] .logo-dark { display: block; }
+  </style>
 </head>
 <body>
   <canvas id="particles" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none"></canvas>
@@ -22,12 +25,10 @@
   <div class="container">
     <header>
       <div class="brand">
-        <div class="logo">M</div>
-        <div>/
-            <link rel="icon" type="image/jpeg" href="https://morphdoc.onrender.com/static/favicon1.jpeg">
-          <h1>MorphDoc</h1>
-          <p>Convert PDF, PowerPoint, Excel, Word, Images &amp; more</p>
-        </div>
+        <h1 aria-label="MorphDoc">
+          <img class="site-logo logo-light" src="static/logo.png" onerror="this.onerror=null;this.src='logo.png'" alt="MorphDoc — Transform Documents. Simplify Work.">
+          <img class="site-logo logo-dark" src="static/logo-dark.png" onerror="this.onerror=null;this.src='logo-dark.png'" alt="MorphDoc — Transform Documents. Simplify Work.">
+        </h1>
       </div>
       <button class="theme-btn" id="themeToggle" type="button" aria-label="Toggle theme">
         <span id="themeIcon">☾</span> <span id="themeLabel">Dark</span>
