@@ -35,8 +35,67 @@
     @keyframes m-shine { 0% { background-position: 110% 0; } 60%, 100% { background-position: -10% 0; } }
     @media (prefers-reduced-motion: reduce) { .logo-m, .lt { animation: none; } .logo-shine { display: none; } }
   </style>
+
+<style id="newYear2027Styles">
+  #newYear2027 {
+    position: fixed; inset: 0; z-index: 999999; display: grid; place-items: center;
+    overflow: hidden; background: radial-gradient(ellipse at 50% 45%, #28204e 0%, #100d28 48%, #070817 100%);
+    color: #fff; opacity: 1; visibility: visible;
+    transition: opacity .65s ease, visibility .65s ease;
+    isolation: isolate;
+  }
+  #newYear2027.ny-hide { opacity: 0; visibility: hidden; pointer-events: none; }
+  #newYear2027 canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #newYear2027 .ny-glow {
+    position: absolute; width: min(78vw, 720px); height: min(78vw, 720px);
+    border-radius: 50%; background: #9b54ff; opacity: .13; filter: blur(90px);
+  }
+  #newYear2027 .ny-content {
+    position: relative; z-index: 2; text-align: center; padding: 24px;
+    animation: ny-arrive .8s cubic-bezier(.2,.8,.2,1) both;
+  }
+  #newYear2027 .ny-kicker {
+    margin: 0 0 14px; color: #f8dca0; font: 600 clamp(12px,2vw,16px)/1.4 system-ui,sans-serif;
+    letter-spacing: .34em; text-transform: uppercase; text-shadow: 0 0 18px #f5bb4c88;
+  }
+  #newYear2027 .ny-year {
+    margin: 0; display: flex; justify-content: center; gap: clamp(5px,2.1vw,22px);
+    color: transparent; font: 900 clamp(58px,14vw,142px)/1 Georgia,serif;
+    letter-spacing: .035em; -webkit-text-stroke: 1px #ffe6a2;
+    background: linear-gradient(180deg,#fff9d9 4%,#ffd76a 30%,#e99b19 65%,#fff0ae 82%,#a95a08 100%);
+    background-clip: text; -webkit-background-clip: text;
+    filter: drop-shadow(0 4px 0 #8c4b0b) drop-shadow(0 0 22px #ffbf4d99);
+    animation: ny-shimmer 2s ease-in-out infinite alternate;
+  }
+  #newYear2027 .ny-sub {
+    margin: 20px 0 0; color: #e9defe; font: 500 clamp(13px,2.2vw,18px)/1.5 system-ui,sans-serif;
+    letter-spacing: .12em; text-shadow: 0 0 16px #c49aff88;
+  }
+  #newYear2027 .ny-close {
+    position: absolute; z-index: 4; top: 18px; right: 20px; width: 38px; height: 38px;
+    border: 1px solid #ffffff44; border-radius: 50%; background: #ffffff12; color: white;
+    font: 24px/1 system-ui,sans-serif; cursor: pointer;
+  }
+  @keyframes ny-arrive { from { opacity:0; transform:translateY(14px) scale(.94) } to { opacity:1; transform:none } }
+  @keyframes ny-shimmer { from { filter:drop-shadow(0 4px 0 #8c4b0b) drop-shadow(0 0 13px #ffbf4d77) } to { filter:drop-shadow(0 4px 0 #8c4b0b) drop-shadow(0 0 30px #ffbf4dcc) } }
+  @media (prefers-reduced-motion: reduce) {
+    #newYear2027 *, #newYear2027 *::before { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  }
+</style>
+
 </head>
 <body>
+  <div id="newYear2027" role="dialog" aria-label="Happy New Year 2027 celebration">
+    <canvas id="nyFireworks" aria-hidden="true"></canvas>
+    <div class="ny-glow" aria-hidden="true"></div>
+    <button class="ny-close" type="button" aria-label="Close celebration">×</button>
+    <div class="ny-content">
+      <p class="ny-kicker">A new chapter begins</p>
+      <h2 class="ny-year"><span>2</span><span>0</span><span>2</span><span>7</span></h2>
+      <p class="ny-sub">✨ Happy New Year ✨</p>
+    </div>
+  </div>
+
   <canvas id="particles" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none"></canvas>
   <div class="maint" id="maint" hidden>
     <h1>🛠️ Under Maintenance</h1>
@@ -756,5 +815,80 @@
       shine.style.webkitMaskImage = url; shine.style.maskImage = url;
     })();
   </script>
+
+  <script id="newYear2027Script">
+    (() => {
+      const overlay = document.getElementById("newYear2027");
+      const canvas = document.getElementById("nyFireworks");
+      if (!overlay || !canvas) return;
+
+      // Show through 7 January 2027 (local browser date).
+      const now = new Date();
+      if (now >= new Date(2027, 0, 8)) {
+        overlay.remove();
+        return;
+      }
+
+      const ctx = canvas.getContext("2d");
+      let w = 0, h = 0, dpr = 1, raf = 0, stopped = false;
+      const sparks = [], rockets = [];
+      const colors = ["#ffd166", "#ffec99", "#d9a7ff", "#ff8fab", "#8be9fd", "#ffffff"];
+      const resize = () => {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        w = window.innerWidth; h = window.innerHeight;
+        canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      };
+      const burst = (x, y, color) => {
+        const count = 62 + Math.floor(Math.random() * 35);
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 1.1 + Math.random() * 4.2;
+          sparks.push({ x, y, px:x, py:y, vx:Math.cos(angle)*speed, vy:Math.sin(angle)*speed,
+            life: 48 + Math.random()*28, age:0, color: Math.random() < .72 ? color : colors[Math.floor(Math.random()*colors.length)],
+            size: 1 + Math.random()*1.8 });
+        }
+      };
+      const launch = () => {
+        rockets.push({ x:w*(.12+Math.random()*.76), y:h+8, target:h*(.14+Math.random()*.4),
+          vx:(Math.random()-.5)*1.3, color:colors[Math.floor(Math.random()*colors.length)] });
+      };
+      const draw = () => {
+        if (stopped) return;
+        ctx.fillStyle = "rgba(7, 8, 23, .2)";
+        ctx.fillRect(0,0,w,h);
+        if (Math.random() < .055) launch();
+        for (let i=rockets.length-1;i>=0;i--) {
+          const r=rockets[i]; r.x+=r.vx; r.y-=5.2;
+          ctx.beginPath(); ctx.arc(r.x,r.y,2,0,Math.PI*2); ctx.fillStyle=r.color; ctx.fill();
+          if (r.y<=r.target) { burst(r.x,r.y,r.color); rockets.splice(i,1); }
+        }
+        for (let i=sparks.length-1;i>=0;i--) {
+          const p=sparks[i]; p.px=p.x; p.py=p.y; p.x+=p.vx; p.y+=p.vy;
+          p.vx*=.985; p.vy=p.vy*.985+.045; p.age++;
+          const alpha=Math.max(0,1-p.age/p.life);
+          ctx.globalAlpha=alpha; ctx.strokeStyle=p.color; ctx.lineWidth=p.size;
+          ctx.beginPath(); ctx.moveTo(p.px,p.py); ctx.lineTo(p.x,p.y); ctx.stroke();
+          if(p.age>=p.life) sparks.splice(i,1);
+        }
+        ctx.globalAlpha=1;
+        raf=requestAnimationFrame(draw);
+      };
+      resize();
+      for(let i=0;i<4;i++) setTimeout(launch, i*330+120);
+      draw();
+      const finish = () => {
+        if(stopped) return;
+        stopped=true; cancelAnimationFrame(raf);
+        overlay.classList.add("ny-hide");
+        setTimeout(()=>overlay.remove(),700);
+      };
+      const timer=setTimeout(finish,4500);
+      overlay.querySelector(".ny-close").addEventListener("click",()=>{clearTimeout(timer);finish();});
+      window.addEventListener("resize",resize,{passive:true});
+      setTimeout(()=>window.removeEventListener("resize",resize),5200);
+    })();
+  </script>
+
 </body>
 </html>
