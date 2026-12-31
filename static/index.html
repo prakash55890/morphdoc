@@ -46,6 +46,17 @@
   }
   #newYear2027.ny-hide { opacity: 0; visibility: hidden; pointer-events: none; }
   #newYear2027 canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #newYear2027 .ny-icefall {
+    position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%;
+    pointer-events: none; opacity: .9;
+  }
+  #newYear2027::before {
+    content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+    background:
+      radial-gradient(ellipse at top, rgba(174,230,255,.22), transparent 42%),
+      linear-gradient(180deg, rgba(155,220,255,.13), transparent 22%, transparent 78%, rgba(155,220,255,.12));
+    box-shadow: inset 0 0 55px rgba(135,210,255,.28);
+  }
   #newYear2027 .ny-glow {
     position: absolute; width: min(78vw, 720px); height: min(78vw, 720px);
     border-radius: 50%; background: #9b54ff; opacity: .13; filter: blur(90px);
@@ -83,10 +94,47 @@
   }
 </style>
 
+
+<style id="morphdocWinterStyles">
+  /* Subtle winter atmosphere across the complete MorphDoc website */
+  #morphdocWinterSnow {
+    position: fixed; inset: 0; width: 100%; height: 100%;
+    z-index: 80; pointer-events: none; opacity: .82;
+  }
+  #morphdocWinterFrost {
+    position: fixed; inset: 0; z-index: 79; pointer-events: none;
+    background:
+      radial-gradient(ellipse 28% 13% at 0% 0%, rgba(191,235,255,.23), transparent 72%),
+      radial-gradient(ellipse 28% 13% at 100% 0%, rgba(191,235,255,.2), transparent 72%),
+      radial-gradient(ellipse 24% 12% at 0% 100%, rgba(191,235,255,.17), transparent 72%),
+      radial-gradient(ellipse 24% 12% at 100% 100%, rgba(191,235,255,.17), transparent 72%),
+      linear-gradient(180deg, rgba(195,235,255,.055), transparent 16%, transparent 84%, rgba(195,235,255,.045));
+    box-shadow: inset 0 0 32px rgba(153,220,255,.13);
+  }
+  #morphdocWinterFrost::before {
+    content: ""; position: absolute; left: 0; right: 0; top: 0; height: 34px;
+    opacity: .55;
+    background: repeating-linear-gradient(105deg, transparent 0 23px,
+      rgba(208,241,255,.28) 24px 26px, transparent 27px 48px);
+    mask-image: linear-gradient(#000, transparent);
+  }
+  @media (max-width: 600px) {
+    #morphdocWinterSnow { opacity: .68; }
+    #morphdocWinterFrost { box-shadow: inset 0 0 18px rgba(153,220,255,.12); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #morphdocWinterSnow { display: none; }
+  }
+</style>
+
 </head>
 <body>
+  <canvas id="morphdocWinterSnow" aria-hidden="true"></canvas>
+  <div id="morphdocWinterFrost" aria-hidden="true"></div>
+
   <div id="newYear2027" role="dialog" aria-label="Happy New Year 2027 celebration">
     <canvas id="nyFireworks" aria-hidden="true"></canvas>
+    <canvas id="nyIcefall" class="ny-icefall" aria-hidden="true"></canvas>
     <div class="ny-glow" aria-hidden="true"></div>
     <button class="ny-close" type="button" aria-label="Close celebration">×</button>
     <div class="ny-content">
@@ -820,7 +868,8 @@
     (() => {
       const overlay = document.getElementById("newYear2027");
       const canvas = document.getElementById("nyFireworks");
-      if (!overlay || !canvas) return;
+      const iceCanvas = document.getElementById("nyIcefall");
+      if (!overlay || !canvas || !iceCanvas) return;
 
       // Show through 7 January 2027 (local browser date).
       const now = new Date();
@@ -830,14 +879,26 @@
       }
 
       const ctx = canvas.getContext("2d");
+      const iceCtx = iceCanvas.getContext("2d");
       let w = 0, h = 0, dpr = 1, raf = 0, stopped = false;
-      const sparks = [], rockets = [];
+      const sparks = [], rockets = [], ice = [];
+      const makeIce = () => ({
+        x: Math.random() * w, y: -10 - Math.random() * h,
+        size: 1.5 + Math.random() * 4.5,
+        speed: 1.1 + Math.random() * 2.8,
+        drift: (Math.random() - .5) * .9,
+        spin: Math.random() * Math.PI,
+        alpha: .35 + Math.random() * .6,
+        shard: Math.random() < .28
+      });
       const colors = ["#ffd166", "#ffec99", "#d9a7ff", "#ff8fab", "#8be9fd", "#ffffff"];
       const resize = () => {
         dpr = Math.min(window.devicePixelRatio || 1, 2);
         w = window.innerWidth; h = window.innerHeight;
         canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+        iceCanvas.width = Math.round(w * dpr); iceCanvas.height = Math.round(h * dpr);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        iceCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
       };
       const burst = (x, y, color) => {
         const count = 62 + Math.floor(Math.random() * 35);
@@ -872,6 +933,33 @@
           if(p.age>=p.life) sparks.splice(i,1);
         }
         ctx.globalAlpha=1;
+
+        // Continuous falling snow and tiny translucent ice crystals.
+        iceCtx.clearRect(0, 0, w, h);
+        while (ice.length < Math.min(150, Math.floor(w / 8))) ice.push(makeIce());
+        for (let i = ice.length - 1; i >= 0; i--) {
+          const f = ice[i];
+          f.y += f.speed; f.x += f.drift + Math.sin(f.y * .012) * .35;
+          f.spin += .025;
+          iceCtx.save();
+          iceCtx.translate(f.x, f.y); iceCtx.rotate(f.spin);
+          iceCtx.globalAlpha = f.alpha;
+          if (f.shard) {
+            iceCtx.fillStyle = "rgba(190,239,255,.78)";
+            iceCtx.strokeStyle = "rgba(255,255,255,.9)";
+            iceCtx.lineWidth = .7;
+            iceCtx.beginPath();
+            iceCtx.moveTo(0, -f.size * 2.1); iceCtx.lineTo(f.size * .65, 0);
+            iceCtx.lineTo(0, f.size * 2.1); iceCtx.lineTo(-f.size * .65, 0);
+            iceCtx.closePath(); iceCtx.fill(); iceCtx.stroke();
+          } else {
+            iceCtx.shadowBlur = 8; iceCtx.shadowColor = "#b9ecff";
+            iceCtx.fillStyle = "rgba(235,250,255,.9)";
+            iceCtx.beginPath(); iceCtx.arc(0, 0, f.size * .55, 0, Math.PI * 2); iceCtx.fill();
+          }
+          iceCtx.restore();
+          if (f.y > h + 12) { ice.splice(i, 1); ice.push(makeIce()); }
+        }
         raf=requestAnimationFrame(draw);
       };
       resize();
@@ -887,6 +975,73 @@
       overlay.querySelector(".ny-close").addEventListener("click",()=>{clearTimeout(timer);finish();});
       window.addEventListener("resize",resize,{passive:true});
       setTimeout(()=>window.removeEventListener("resize",resize),5200);
+    })();
+  </script>
+
+
+  <script id="morphdocWinterScript">
+    (() => {
+      const canvas = document.getElementById("morphdocWinterSnow");
+      if (!canvas || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const ctx = canvas.getContext("2d", { alpha: true });
+      if (!ctx) return;
+
+      let width = 0, height = 0, dpr = 1, frame = 0;
+      const flakes = [];
+      const maxFlakes = () => Math.min(115, Math.max(42, Math.floor(width / 11)));
+
+      function createFlake(randomY = true) {
+        const radius = .8 + Math.random() * 2.7;
+        return {
+          x: Math.random() * width,
+          y: randomY ? Math.random() * height : -10,
+          r: radius,
+          vy: .45 + Math.random() * 1.45,
+          vx: (Math.random() - .5) * .55,
+          phase: Math.random() * Math.PI * 2,
+          sway: .25 + Math.random() * .8,
+          alpha: .32 + Math.random() * .55
+        };
+      }
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 1.6);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        while (flakes.length < maxFlakes()) flakes.push(createFlake());
+        if (flakes.length > maxFlakes()) flakes.length = maxFlakes();
+      }
+
+      function draw() {
+        ctx.clearRect(0, 0, width, height);
+        for (const flake of flakes) {
+          flake.phase += .012;
+          flake.x += flake.vx + Math.sin(flake.phase) * flake.sway * .22;
+          flake.y += flake.vy;
+          ctx.beginPath();
+          ctx.fillStyle = `rgba(226,246,255,${flake.alpha})`;
+          ctx.shadowColor = "rgba(177,226,255,.75)";
+          ctx.shadowBlur = flake.r > 2.2 ? 7 : 3;
+          ctx.arc(flake.x, flake.y, flake.r, 0, Math.PI * 2);
+          ctx.fill();
+          if (flake.y > height + 8) Object.assign(flake, createFlake(false));
+          if (flake.x < -10) flake.x = width + 8;
+          if (flake.x > width + 10) flake.x = -8;
+        }
+        ctx.shadowBlur = 0;
+        frame = requestAnimationFrame(draw);
+      }
+
+      resize();
+      draw();
+      window.addEventListener("resize", resize, { passive: true });
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) cancelAnimationFrame(frame);
+        else if (!frame) draw();
+      });
     })();
   </script>
 
